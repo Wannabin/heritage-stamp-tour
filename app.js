@@ -9,6 +9,7 @@ let filter = { type: "route", value: 9 };      // type: route(길 번호) | regi
 let selected = new Set();
 let stamps = JSON.parse(localStorage.getItem("stamps_kh") || "{}"); // {id: "YYYY-MM-DD"}
 let mapObj, layer;
+const dots = {};
 
 const saveStamps = () => localStorage.setItem("stamps_kh", JSON.stringify(stamps));
 const today = () => new Date().toISOString().slice(0, 10);
@@ -85,6 +86,24 @@ function renderList() {
   $("#start").innerHTML = '<option value="">자동 (가장 효율적)</option>' +
     [...selected].map(id => `<option value="${id}">${esc(byId[id].name)}</option>`).join("");
   if (selected.has(cur)) $("#start").value = cur;
+  styleDots();
+}
+
+// 지도 위 점: 현재 목록에 보이는 곳은 크고 진하게(이름 표시), 선택한 곳은 초록, 나머지는 작고 흐리게
+function styleDots() {
+  const vis = new Set(visibleSites().map(s => s.id));
+  SITES.forEach(s => {
+    const d = dots[s.id], sel = selected.has(s.id), v = vis.has(s.id);
+    d.setStyle({ radius: sel ? 11 : v ? 9 : 3, color: sel || v ? "#fff" : "#888", weight: sel || v ? 2 : 1,
+      fillColor: sel ? "#2f6f5e" : v ? "#b3402a" : "#999", fillOpacity: sel || v ? .95 : .45 });
+    d.unbindTooltip();
+    d.bindTooltip(s.name, { permanent: sel || v, direction: "top", offset: [0, -8], className: "dotlabel" });
+    if (sel || v) d.bringToFront();
+  });
+}
+function focusMap() {
+  const v = visibleSites();
+  if (v.length) mapObj.fitBounds(v.map(s => [s.lat, s.lng]), { padding: [60, 60], maxZoom: 11 });
 }
 
 // ---------- 결과 ----------
@@ -184,7 +203,7 @@ function toggleStamp(id) {
 // ---------- 이벤트 ----------
 document.addEventListener("click", e => {
   const t = e.target;
-  if (t.dataset.t) { filter = { type: t.dataset.t, value: t.dataset.t === "route" ? +t.dataset.v : t.dataset.v }; $("#search").value = ""; renderFilters(); renderList(); }
+  if (t.dataset.t) { filter = { type: t.dataset.t, value: t.dataset.t === "route" ? +t.dataset.v : t.dataset.v }; $("#search").value = ""; renderFilters(); renderList(); focusMap(); }
   if (t.dataset.stamp) { toggleStamp(t.dataset.stamp); t.classList.toggle("on", !!stamps[t.dataset.stamp]); t.textContent = stamps[t.dataset.stamp] ? "도장 완료 ✔" : "도장 찍기"; }
   if (t.classList.contains("nm")) {
     const s = byId[t.dataset.id]; mapObj.setView([s.lat, s.lng], 11);
@@ -200,7 +219,7 @@ $("#siteList").addEventListener("change", e => {
   const id = e.target.dataset.id; if (!id) return;
   e.target.checked ? selected.add(id) : selected.delete(id); renderList();
 });
-$("#search").oninput = renderList;
+$("#search").oninput = () => { renderList(); focusMap(); };
 $("#hideDone").onchange = renderList;
 $("#selAll").onclick = () => { visibleSites().forEach(s => selected.add(s.id)); renderList(); };
 $("#clearSel").onclick = () => { selected.clear(); renderList(); };
@@ -211,8 +230,11 @@ $("#resetStamps").onclick = () => { if (confirm("모든 도장 기록을 지울�
 mapObj = L.map("map").setView([36.4, 127.9], 7);
 L.tileLayer("https://server.arcgisonline.com/ArcGIS/rest/services/World_Street_Map/MapServer/tile/{z}/{y}/{x}", { attribution: "Tiles © Esri — Source: Esri, HERE, Garmin, OpenStreetMap contributors", maxZoom: 18 }).addTo(mapObj);
 layer = L.layerGroup().addTo(mapObj);
-SITES.forEach(s => L.circleMarker([s.lat, s.lng], { radius: 4, color: "#888", weight: 1, fillOpacity: .6 }).addTo(mapObj).bindTooltip(s.name));
-renderFilters(); renderList(); renderBook();
+SITES.forEach(s => {
+  dots[s.id] = L.circleMarker([s.lat, s.lng], { radius: 3 }).addTo(mapObj);
+  dots[s.id].on("click", () => { selected.has(s.id) ? selected.delete(s.id) : selected.add(s.id); renderList(); });
+});
+renderFilters(); renderList(); renderBook(); focusMap();
 
 const m = location.hash.match(/c=([\w,]+)/); // 공유 링크로 열기
 if (m) { m[1].split(",").forEach(id => byId[id] && selected.add(id)); renderList(); if (selected.size > 1) makeCourse(); }
