@@ -170,7 +170,7 @@ function makeCourse() {
       const prev = i ? d[i - 1] : null;
       if (prev) {
         const km = dist(prev, s);
-        const kk = `https://map.kakao.com/link/by/${mode === "car" ? "car" : "traffic"}/${encodeURIComponent(prev.name)},${prev.lat},${prev.lng}/${encodeURIComponent(s.name)},${s.lat},${s.lng}`;
+        const kk = `https://map.naver.com/p/directions/${prev.lng},${prev.lat},${encodeURIComponent(prev.name)}/${s.lng},${s.lat},${encodeURIComponent(s.name)}/-/${mode === "car" ? "car" : "transit"}`;
         html += `<div class="leg">↓ 약 ${Math.round(km * 1.3)}km · ${fmt(travelMin(km, mode))} · <a href="${kk}" target="_blank" rel="noopener">길찾기</a></div>`;
       }
       html += `<div class="stop"><div class="num" style="background:${c}">${n}</div>
