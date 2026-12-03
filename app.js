@@ -8,7 +8,7 @@ const routeNames = s => s.routes.map(r => ROUTES[r - 1]).join(" · ");
 let filter = { type: "route", value: 9 };      // type: route(길 번호) | region(지역명)
 let selected = new Set();
 let stamps = JSON.parse(localStorage.getItem("stamps_kh") || "{}"); // {id: "YYYY-MM-DD"}
-let mapObj, layer;
+let mapObj, infoWin, courseLayer = [];
 const dots = {};
 
 const saveStamps = () => localStorage.setItem("stamps_kh", JSON.stringify(stamps));
@@ -93,23 +93,34 @@ function renderList() {
 function styleDots() {
   const vis = new Set(visibleSites().map(s => s.id));
   SITES.forEach(s => {
-    const d = dots[s.id], sel = selected.has(s.id), v = vis.has(s.id);
-    d.setStyle({ radius: sel ? 11 : v ? 9 : 3, color: sel || v ? "#fff" : "#888", weight: sel || v ? 2 : 1,
-      fillColor: sel ? "#2f6f5e" : v ? "#b3402a" : "#999", fillOpacity: sel || v ? .95 : .45 });
-    d.unbindTooltip();
-    d.bindTooltip(s.name, { permanent: sel || v, direction: "top", offset: [0, -8], className: "dotlabel" });
-    if (sel || v) d.bringToFront();
+    const sel = selected.has(s.id), v = vis.has(s.id);
+    const size = sel ? 20 : v ? 16 : 7, color = sel ? "#2f6f5e" : v ? "#b3402a" : "#999";
+    dots[s.id].setIcon({
+      content: `<div class="dot"><i style="width:${size}px;height:${size}px;background:${color};box-sizing:border-box;opacity:${sel || v ? 1 : .5}"></i>${sel || v ? `<span>${esc(s.name)}</span>` : ""}</div>`,
+      anchor: new naver.maps.Point(size / 2, size / 2) });
+    dots[s.id].setZIndex(sel ? 3 : v ? 2 : 1);
   });
+}
+// 지도 보조 함수 (네이버지도 v3)
+const ll = s => new naver.maps.LatLng(s.lat, s.lng);
+function fitTo(list, pad, maxZoom) {
+  const b = new naver.maps.LatLngBounds();
+  list.forEach(s => b.extend(ll(s)));
+  mapObj.fitBounds(b, { top: pad, right: pad, bottom: pad, left: pad });
+  if (maxZoom && mapObj.getZoom() > maxZoom) mapObj.setZoom(maxZoom);
+}
+function showInfo(s, anchor) {
+  infoWin.setContent(`<div class="iw"><b>${esc(s.name)}</b><br>${esc(routeNames(s))}<br>도장: ${esc(s.stamp)}<br><a href="https://map.naver.com/p/search/${encodeURIComponent(s.name)}" target="_blank" rel="noopener">네이버지도에서 보기</a></div>`);
+  infoWin.open(mapObj, anchor);
 }
 function focusMap() {
   const v = visibleSites();
-  if (v.length) mapObj.fitBounds(v.map(s => [s.lat, s.lng]), { padding: [60, 60], maxZoom: 11 });
+  if (v.length) fitTo(v, 60, 11);
 }
 
 // ---------- 결과 ----------
 function pinIcon(n, color) {
-  return L.divIcon({ className: "", iconSize: [28, 28], iconAnchor: [14, 14],
-    html: `<div class="pin" style="background:${color};width:28px;height:28px;line-height:24px">${n}</div>` });
+  return { content: `<div class="pin" style="background:${color};width:28px;height:28px;line-height:24px">${n}</div>`, anchor: new naver.maps.Point(14, 14) };
 }
 function makeCourse() {
   const sites = [...selected].map(id => byId[id]);
@@ -131,18 +142,18 @@ function makeCourse() {
   });
 
   // 지도
-  layer.clearLayers();
-  const bounds = [];
+  courseLayer.forEach(o => o.setMap(null)); courseLayer = [];
+  infoWin.close();
   days.forEach((d, di) => {
     const c = DAYCOLORS[di % DAYCOLORS.length];
-    L.polyline(d.map(s => [s.lat, s.lng]), { color: c, weight: 4, dashArray: "6 6" }).addTo(layer);
+    courseLayer.push(new naver.maps.Polyline({ map: mapObj, path: d.map(ll), strokeColor: c, strokeWeight: 4, strokeOpacity: .9, strokeStyle: "shortdash" }));
     d.forEach(s => {
-      const n = route.indexOf(s) + 1;
-      L.marker([s.lat, s.lng], { icon: pinIcon(n, c) }).bindPopup(`<b>${esc(s.name)}</b><br>${esc(routeNames(s))}<br>도장: ${esc(s.stamp)}`).addTo(layer);
-      bounds.push([s.lat, s.lng]);
+      const m = new naver.maps.Marker({ map: mapObj, position: ll(s), icon: pinIcon(route.indexOf(s) + 1, c), zIndex: 10 });
+      naver.maps.Event.addListener(m, "click", () => showInfo(s, m));
+      courseLayer.push(m);
     });
   });
-  mapObj.fitBounds(bounds, { padding: [40, 40] });
+  fitTo(route, 50);
 
   // 텍스트
   let html = `<div class="sum"><span>방문지 <b>${route.length}곳</b></span><span>일 내 이동 <b>${Math.round(totalKm)}km (직선) · ${fmt(totalMove)}</b></span>
@@ -206,13 +217,13 @@ document.addEventListener("click", e => {
   if (t.dataset.t) { filter = { type: t.dataset.t, value: t.dataset.t === "route" ? +t.dataset.v : t.dataset.v }; $("#search").value = ""; renderFilters(); renderList(); focusMap(); }
   if (t.dataset.stamp) { toggleStamp(t.dataset.stamp); t.classList.toggle("on", !!stamps[t.dataset.stamp]); t.textContent = stamps[t.dataset.stamp] ? "도장 완료 ✔" : "도장 찍기"; }
   if (t.classList.contains("nm")) {
-    const s = byId[t.dataset.id]; mapObj.setView([s.lat, s.lng], 11);
-    L.popup().setLatLng([s.lat, s.lng]).setContent(`<b>${esc(s.name)}</b><br>${esc(routeNames(s))}<br>도장: ${esc(s.stamp)}`).openOn(mapObj);
+    const s = byId[t.dataset.id]; mapObj.setCenter(ll(s)); mapObj.setZoom(11);
+    showInfo(s, dots[s.id]);
   }
   if (t.classList.contains("tab")) {
     document.querySelectorAll(".tab").forEach(b => b.classList.toggle("on", b === t));
     $("#plan").hidden = t.dataset.tab !== "plan"; $("#book").hidden = t.dataset.tab !== "book";
-    if (t.dataset.tab === "plan") setTimeout(() => mapObj.invalidateSize(), 50);
+    if (t.dataset.tab === "plan") setTimeout(() => naver.maps.Event.trigger(mapObj, "resize"), 50);
   }
 });
 $("#siteList").addEventListener("change", e => {
@@ -227,12 +238,13 @@ $("#go").onclick = makeCourse;
 $("#resetStamps").onclick = () => { if (confirm("모든 도장 기록을 지울까요?")) { stamps = {}; saveStamps(); renderBook(); renderList(); } };
 
 // ---------- 시작 ----------
-mapObj = L.map("map").setView([36.4, 127.9], 7);
-L.tileLayer("https://server.arcgisonline.com/ArcGIS/rest/services/World_Street_Map/MapServer/tile/{z}/{y}/{x}", { attribution: "Tiles © Esri — Source: Esri, HERE, Garmin, OpenStreetMap contributors", maxZoom: 18 }).addTo(mapObj);
-layer = L.layerGroup().addTo(mapObj);
+window.navermap_authFailure = () => { $("#map").innerHTML = '<div class="mapmsg">네이버 지도 인증에 실패했어요. 클라이언트 ID와 등록한 웹 서비스 URL(주소)을 확인해 주세요.</div>'; };
+mapObj = new naver.maps.Map("map", { center: new naver.maps.LatLng(36.4, 127.9), zoom: 7, zoomControl: true,
+  zoomControlOptions: { position: naver.maps.Position.TOP_RIGHT } });
+infoWin = new naver.maps.InfoWindow({ content: "", borderWidth: 1, anchorSize: new naver.maps.Size(10, 10) });
 SITES.forEach(s => {
-  dots[s.id] = L.circleMarker([s.lat, s.lng], { radius: 3 }).addTo(mapObj);
-  dots[s.id].on("click", () => { selected.has(s.id) ? selected.delete(s.id) : selected.add(s.id); renderList(); });
+  dots[s.id] = new naver.maps.Marker({ map: mapObj, position: ll(s) });
+  naver.maps.Event.addListener(dots[s.id], "click", () => { selected.has(s.id) ? selected.delete(s.id) : selected.add(s.id); renderList(); });
 });
 renderFilters(); renderList(); renderBook(); focusMap();
 

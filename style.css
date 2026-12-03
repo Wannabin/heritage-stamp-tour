@@ -49,4 +49,8 @@ button{font:inherit;cursor:pointer}
 footer{text-align:center;color:var(--mute);font-size:12px;padding:10px 20px 24px}
 .pin{border-radius:50%;color:#fff;font-weight:700;text-align:center;border:2px solid #fff;box-shadow:0 1px 4px #0005}
 @media(max-width:900px){.view{grid-template-columns:1fr}#map{height:340px}}
-.leaflet-tooltip.dotlabel{font-size:11px;font-weight:600;padding:1px 5px;border:0;box-shadow:0 1px 3px #0004}
+.dot{position:relative;white-space:nowrap;font-size:0}
+.dot i{display:block;border-radius:50%;border:2px solid #fff;box-shadow:0 1px 3px #0006}
+.dot span{position:absolute;left:50%;bottom:100%;transform:translateX(-50%);margin-bottom:3px;font-size:11px;font-weight:600;background:#fff;padding:1px 5px;border-radius:4px;box-shadow:0 1px 3px #0004;color:#2b2a27}
+.iw{font-size:13px;line-height:1.5;padding:8px 10px;max-width:240px}
+#map .mapmsg{padding:20px;color:#b00020}
