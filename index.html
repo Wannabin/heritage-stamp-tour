@@ -1,0 +1,62 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>국가유산 도장 투어 플래너</title>
+<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header>
+  <h1>🏯 국가유산 도장 투어 플래너</h1>
+  <nav>
+    <button class="tab on" data-tab="plan">코스 짜기</button>
+    <button class="tab" data-tab="book">내 도장첩 <span id="stampCount"></span></button>
+  </nav>
+</header>
+
+<main id="plan" class="view">
+  <aside>
+    <div class="box">
+      <h2>1. 지역 · 방문지 고르기</h2>
+      <div class="lbl">길(코스)로 찾기</div><div id="routeChips" class="chips"></div>
+      <div class="lbl">지역으로 찾기</div><div id="regionChips" class="chips"></div>
+      <input id="search" placeholder="이름 검색 (예: 불국사)">
+      <div class="row"><button id="selAll" class="ghost">지역 전체 선택</button><button id="clearSel" class="ghost">선택 해제</button><label class="chk"><input type="checkbox" id="hideDone"> 방문한 곳 숨기기</label></div>
+      <ul id="siteList"></ul>
+    </div>
+    <div class="box">
+      <h2>2. 옵션</h2>
+      <div class="grid2">
+        <label>이동수단<select id="mode"><option value="car">자동차</option><option value="transit">대중교통</option></select></label>
+        <label>하루 활동시간<select id="dayHours"><option value="4">4시간</option><option value="6">6시간</option><option value="8" selected>8시간</option><option value="10">10시간</option><option value="99">제한 없음</option></select></label>
+        <label>거점당 체류시간<select id="stay"><option value="30">30분</option><option value="45">45분</option><option value="60" selected>60분</option><option value="90">90분</option><option value="120">120분</option></select></label>
+        <label>출발지<select id="start"><option value="">자동 (가장 효율적)</option></select></label>
+        <label>방문 날짜<input type="date" id="date"></label>
+      </div>
+      <button id="go" class="primary">🧭 코스 만들기 (<span id="selCount">0</span>곳)</button>
+    </div>
+  </aside>
+  <section>
+    <div id="map"></div>
+    <div id="result" class="box"><p class="muted">왼쪽에서 방문지를 2곳 이상 고르고 ‘코스 만들기’를 눌러 보세요.</p></div>
+  </section>
+</main>
+
+<main id="book" class="view" hidden>
+  <div class="box wide">
+    <h2>내 도장첩</h2>
+    <div id="total"></div>
+    <div id="regionProg"></div>
+    <div id="badges" class="badges"></div>
+    <div class="row"><button id="resetStamps" class="ghost">기록 초기화</button></div>
+  </div>
+</main>
+
+<footer>방문지·좌표·운영시간·스탬프 위치는 <a href="https://www.kh.or.kr/visit/kor/html/static/10way.do?key=2608070001" target="_blank" rel="noopener">국가유산 방문 캠페인</a> 공식 안내(2026-12 수집)를 옮긴 것입니다. 비공식 서비스이며, 운영 정보는 바뀔 수 있으니 방문 전 꼭 확인하세요.</footer>
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+<script src="data.js"></script>
+<script src="app.js"></script>
+</body>
+</html>
